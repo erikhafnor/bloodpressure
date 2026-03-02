@@ -20,26 +20,19 @@ This project drives a syringe-pump mechanism as a pulsatile pressure actuator us
 
 Edit these constants in `Core/Src/main.c`:
 
-- `driver_microstep`  
+- `user_microstep`  
   Must match THB7128 DIP microstep setting.
 
-- `pressure_beat_bpm`  
+- `user_pressure_beat_bpm`  
   Target pulse cycle frequency (beats per minute).
 
-- `pressure_systole_percent`  
+- `user_pressure_systole_percent`  
   Fraction of each beat spent in forward stroke.
 
-- `pressure_stroke_um`  
+- `user_pressure_stroke_um`  
   Requested one-way linear stroke in micrometers.
 
-- `screw_lead_um_per_rev`  
-  Mechanical lead model for screw translation.
-
-- `motor_to_screw_rev_num` and `motor_to_screw_rev_den`  
-  Belt/pulley ratio model (motor revs per screw rev).
-
-- `step_rate_systole_max_sps` and `step_rate_diastole_max_sps`  
-  Step-rate limits to avoid stall and resonance.
+All other parameters are fixed/safe internal values unless you intentionally modify controller internals.
 
 ## Motion Control Notes
 
@@ -73,9 +66,9 @@ Do not execute the `.elf` directly on macOS/Linux host shell; it is an ARM Corte
 ## Recommended Tuning Procedure
 
 1. Set a conservative current limit on THB7128 (motor-safe).
-2. Match `driver_microstep` to DIP setting.
+2. Match `user_microstep` to DIP setting.
 3. Start with lower BPM and moderate stroke.
-4. Increase `pressure_stroke_um` gradually while monitoring smoothness and temperature.
+4. Increase `user_pressure_stroke_um` gradually while monitoring smoothness and temperature.
 5. If motor sings/stalls, reduce BPM or stroke, or lower microstep complexity.
 
 ## Safety
