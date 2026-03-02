@@ -52,18 +52,20 @@ UART_HandleTypeDef huart2;
 #define STEP_PUL_Pin STEPPER_IN4_Pin
 #define STEP_PUL_GPIO_Port STEPPER_IN4_GPIO_Port
 
-static const uint32_t driver_microstep = 2U;
+/* User knobs */
+static const uint32_t user_microstep = 2U;
+static const uint32_t user_pressure_beat_bpm = 60U;
+static const uint32_t user_pressure_systole_percent = 50U;
+static const uint32_t user_pressure_stroke_um = 2500U;
+
+/* Fixed/safe internals */
 static const uint32_t motor_full_steps_per_rev = 200U;
 static const uint32_t step_pulse_high_us = 10U;
 static const uint32_t step_dir_setup_us = 30U;
-static const uint32_t pressure_beat_bpm = 60U;
-static const uint32_t pressure_systole_percent = 50U;
-static const uint32_t pressure_stroke_um = 2500U;
 static const uint32_t screw_lead_um_per_rev = 1000U;
 static const uint32_t motor_to_screw_rev_num = 1U;
 static const uint32_t motor_to_screw_rev_den = 1U;
-static const uint32_t step_rate_systole_max_sps = 2200U;
-static const uint32_t step_rate_diastole_max_sps = 2200U;
+static const uint32_t step_rate_max_sps = 2200U;
 static uint8_t step_enable_active_high = 1U;
 static uint8_t step_dir_forward_low = 1U;
 static uint8_t step_pulse_active_low = 1U;
@@ -425,13 +427,14 @@ static uint32_t Stepper_CalcMaxStepsForPhase(uint32_t phase_duration_us, uint32_
 
 static void Stepper_RunPressureCycle(void)
 {
-  uint32_t microsteps_per_motor_rev = motor_full_steps_per_rev * driver_microstep;
+  uint32_t microsteps_per_motor_rev = motor_full_steps_per_rev * user_microstep;
   uint32_t motor_microsteps_per_screw_rev;
   uint32_t requested_stroke_steps;
   uint32_t stroke_steps;
-  uint32_t beat_period_us = 60000000U / pressure_beat_bpm;
-  uint32_t systole_us = (beat_period_us * pressure_systole_percent) / 100U;
-  uint32_t diastole_us = beat_period_us - systole_us;
+  uint32_t beat_period_us;
+  uint32_t systole_percent;
+  uint32_t systole_us;
+  uint32_t diastole_us;
   uint32_t max_systole_steps;
   uint32_t max_diastole_steps;
   uint32_t min_systole_us;
@@ -444,21 +447,41 @@ static void Stepper_RunPressureCycle(void)
     return;
   }
 
+  if (user_pressure_beat_bpm == 0U)
+  {
+    return;
+  }
+
+  beat_period_us = 60000000U / user_pressure_beat_bpm;
+
+  systole_percent = user_pressure_systole_percent;
+  if (systole_percent < 20U)
+  {
+    systole_percent = 20U;
+  }
+  if (systole_percent > 80U)
+  {
+    systole_percent = 80U;
+  }
+
+  systole_us = (beat_period_us * systole_percent) / 100U;
+  diastole_us = beat_period_us - systole_us;
+
   motor_microsteps_per_screw_rev = (uint32_t)(((uint64_t)microsteps_per_motor_rev * motor_to_screw_rev_num) / motor_to_screw_rev_den);
   if (motor_microsteps_per_screw_rev == 0U)
   {
     motor_microsteps_per_screw_rev = 1U;
   }
 
-  requested_stroke_steps = (uint32_t)((((uint64_t)pressure_stroke_um * motor_microsteps_per_screw_rev) + (screw_lead_um_per_rev / 2U)) / screw_lead_um_per_rev);
+  requested_stroke_steps = (uint32_t)((((uint64_t)user_pressure_stroke_um * motor_microsteps_per_screw_rev) + (screw_lead_um_per_rev / 2U)) / screw_lead_um_per_rev);
 
   if (requested_stroke_steps == 0U)
   {
     requested_stroke_steps = 1U;
   }
 
-  max_systole_steps = Stepper_CalcMaxStepsForPhase(systole_us, step_rate_systole_max_sps);
-  max_diastole_steps = Stepper_CalcMaxStepsForPhase(diastole_us, step_rate_diastole_max_sps);
+  max_systole_steps = Stepper_CalcMaxStepsForPhase(systole_us, step_rate_max_sps);
+  max_diastole_steps = Stepper_CalcMaxStepsForPhase(diastole_us, step_rate_max_sps);
 
   stroke_steps = requested_stroke_steps;
   if (stroke_steps > max_systole_steps)
@@ -470,8 +493,8 @@ static void Stepper_RunPressureCycle(void)
     stroke_steps = max_diastole_steps;
   }
 
-  min_systole_us = Stepper_CalcMinPhaseUs(stroke_steps, step_rate_systole_max_sps);
-  min_diastole_us = Stepper_CalcMinPhaseUs(stroke_steps, step_rate_diastole_max_sps);
+  min_systole_us = Stepper_CalcMinPhaseUs(stroke_steps, step_rate_max_sps);
+  min_diastole_us = Stepper_CalcMinPhaseUs(stroke_steps, step_rate_max_sps);
 
   if (systole_us < min_systole_us)
   {
