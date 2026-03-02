@@ -34,6 +34,22 @@ Edit these constants in `Core/Src/main.c`:
 
 All other parameters are fixed/safe internal values unless you intentionally modify controller internals.
 
+## Known Good Starting Presets
+
+Use these as practical first tests, then tune from there.
+
+| Profile | `user_microstep` | `user_pressure_beat_bpm` | `user_pressure_systole_percent` | `user_pressure_stroke_um` |
+|---|---:|---:|---:|---:|
+| Quiet | 4 | 45 | 50 | 1800 |
+| Balanced | 2 | 60 | 50 | 2500 |
+| High-Travel | 2 | 40 | 50 | 4000 |
+
+Notes:
+
+- Set driver DIP microstep to match `user_microstep` exactly.
+- If motor sings or stalls, first reduce BPM, then reduce stroke.
+- If motion is too small, increase stroke in 200 to 500 um steps.
+
 ## Motion Control Notes
 
 The firmware includes:
